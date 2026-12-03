@@ -936,6 +936,10 @@ void kill(FSTR_P const lcd_error/*=nullptr*/, FSTR_P const lcd_component/*=nullp
   // "Error:Printer halted. kill() called!"
   SERIAL_ERROR_MSG(STR_ERR_KILLED);
 
+  // InstanceLabs (LB-128): name the caller for addr2line on the kept ELF (a tail call names the caller's caller)
+  SERIAL_ERROR_START(); SERIAL_ECHOPGM("kill() from 0x");
+  SERIAL_PRINT(uint32_t(__builtin_return_address(0)), PrintBase::Hex); SERIAL_EOL();
+
   #ifdef ACTION_ON_KILL
     hostui.kill();
   #endif

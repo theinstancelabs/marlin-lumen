@@ -25,9 +25,10 @@
  *    when Z got there, and no host line arrives within
  *    IL_HOST_WATCHDOG_RESTART_MS, the board restarts (USB enumerates afresh,
  *    every driver off, unhomed); the next boot, and M115, report
- *    "echo:reset after host watchdog". Without Z, or if the raise can't be
- *    made, the trip holds Z as before. A host that goes quiet on purpose
- *    disarms first (M990 S0).
+ *    "echo:reset after host watchdog". A Z whose driver is already off has
+ *    nothing to drop: it restarts without a raise. Without Z, after a STOP
+ *    (M410 clears the Z), or if the raise can't be made, the trip holds Z
+ *    as before. A host that goes quiet on purpose disarms first (M990 S0).
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by

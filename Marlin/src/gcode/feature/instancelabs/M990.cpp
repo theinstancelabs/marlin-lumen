@@ -37,7 +37,12 @@ void GcodeSuite::M990() {
       SERIAL_ERROR_MSG("M990 S must be 0 or ", IL_HOST_WATCHDOG_MIN_MS, "..", IL_HOST_WATCHDOG_MAX_MS);
       return;
     }
-    host_watchdog.raise_z = parser.seenval('Z') ? LOGICAL_TO_NATIVE(parser.value_linear_units(), Z_AXIS) : NAN;
+    const float z = parser.seenval('Z') ? LOGICAL_TO_NATIVE(parser.value_linear_units(), Z_AXIS) : NAN;
+    if (!isnan(z) && !WITHIN(z, Z_MIN_POS, Z_MAX_POS)) {
+      SERIAL_ERROR_MSG("M990 Z must be within ", Z_MIN_POS, "..", Z_MAX_POS);
+      return;
+    }
+    host_watchdog.raise_z = z;
     host_watchdog.set_timeout(ms);
   }
   host_watchdog.report();

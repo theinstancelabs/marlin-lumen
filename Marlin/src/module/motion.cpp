@@ -28,6 +28,9 @@
 
 #include "../feature/instancelabs/outputs_off.h"
 #include "../feature/instancelabs/homing_abort.h"
+#if ENABLED(IL_HOST_WATCHDOG)
+  #include "../feature/instancelabs/host_watchdog.h"
+#endif
 #include "endstops.h"
 #include "stepper.h"
 #include "planner.h"
@@ -394,6 +397,7 @@ void quickstop_stepper() {
   planner.quick_stop();
   il_right_outputs_off(); // InstanceLabs: vent now (valve, then pump), not ~1 s later after the wait below
   il_note_quickstop();    // InstanceLabs: a G28 in progress ends cleanly instead of kill("Homing Failed")
+  TERN_(IL_HOST_WATCHDOG, host_watchdog.raise_z = NAN);  // InstanceLabs (LB-128): after a STOP the board never moves Z by itself
   planner.synchronize();
   set_current_from_steppers_for_axis(ALL_AXES_ENUM);
   sync_plan_position();

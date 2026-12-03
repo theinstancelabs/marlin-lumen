@@ -923,7 +923,7 @@ void idle(const bool no_stepper_sleep/*=false*/) {
   static volatile uint32_t il_reset_rec[8];  // other HALs (the linux_native test build): nothing survives a reset
   #define IL_RESET_REC il_reset_rec
 #endif
-#define IL_RESET_MAGIC 0x4B494C4CUL
+#define IL_RESET_MAGIC uint32_t(0x4B494C4CUL)
 static uint32_t il_last_reset[6];  // caller, reason
 static bool il_last_reset_valid;
 

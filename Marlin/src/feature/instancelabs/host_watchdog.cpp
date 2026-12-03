@@ -101,14 +101,17 @@ void HostWatchdog::trip() {
 
   // LB-128 (Process S124's terms): with a travel Z from M990 and Z homed and trusted, raise Z to it; the restart runs
   // only if Z got there. Otherwise Z stays where it is, energised, as before.
+  // A Z whose driver is already off (the 1 h idle timeout, or never enabled since boot) has nothing left to drop: it
+  // restarts without a raise (review 3). Without M990's Z there is no restart at all.
+  const bool z_free = !stepper.axis_is_enabled(Z_AXIS);
   bool raised = false;
-  if (restart_due && !isnan(raise_z) && axis_is_trusted(Z_AXIS)) {
+  if (restart_due && !z_free && !isnan(raise_z) && axis_is_trusted(Z_AXIS)) {
     do_blocking_move_to_z(raise_z, IL_HOST_WATCHDOG_RAISE_MMS);
     set_current_from_steppers_for_axis(ALL_AXES_ENUM);   // where Z really is (a quick-stop may have cut the raise)
     sync_plan_position();
     raised = ABS(current_position.z - raise_z) < 0.05f;
   }
-  restart_due = restart_due && raised;
+  restart_due = restart_due && !isnan(raise_z) && (raised || z_free);
   last_ms = millis();                                     // the restart counts the host's silence from here
   tripping = false;
 }

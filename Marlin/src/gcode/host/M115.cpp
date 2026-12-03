@@ -223,6 +223,10 @@ void GcodeSuite::M115() {
     // InstanceLabs host-silence watchdog (M990)
     cap_line(F("HOST_WATCHDOG"), ENABLED(IL_HOST_WATCHDOG));
 
+    // InstanceLabs (LB-128): a kill() reboots the board after 10 s of uptime; the kill this boot follows, if any
+    cap_line(F("KILL_REBOOT"), true);
+    il_kill_report();
+
     // Machine Geometry
     #if ENABLED(M115_GEOMETRY_REPORT)
       constexpr xyz_pos_t bmin{0},

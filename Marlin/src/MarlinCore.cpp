@@ -913,6 +913,37 @@ void idle(const bool no_stepper_sleep/*=false*/) {
  * Kill all activity and lock the machine.
  * After this the machine will need to be reset.
  */
+// InstanceLabs (LB-128): the last kill() survives the reboot in minkill() in 8 words of CCM RAM, below the DFU flag
+// (dfu_bootloader.cpp: nothing in this link uses CCM, and the startup code neither copies nor clears it):
+// magic, caller, 20 bytes of the reason, ~magic. setup() moves it into il_last_kill and wipes it (one boot only).
+#define IL_KILL_REC   ((volatile uint32_t *)0x1000FFD8UL)
+#define IL_KILL_MAGIC 0x4B494C4CUL
+static uint32_t il_last_kill[6];  // caller, reason; [0] == 0: this boot does not follow a kill
+
+static void il_kill_save(const uint32_t from, FSTR_P const why) {
+  uint32_t t[5] = { 0 };
+  if (why) strncpy_P((char *)t, FTOP(why), sizeof(t) - 1);
+  IL_KILL_REC[0] = IL_KILL_MAGIC; IL_KILL_REC[1] = from;
+  for (uint8_t i = 0; i < 5; ++i) IL_KILL_REC[2 + i] = t[i];
+  IL_KILL_REC[7] = ~IL_KILL_MAGIC;
+}
+
+static void il_kill_load() {
+  if (IL_KILL_REC[0] == IL_KILL_MAGIC && IL_KILL_REC[7] == ~IL_KILL_MAGIC)
+    for (uint8_t i = 0; i < 6; ++i) il_last_kill[i] = IL_KILL_REC[1 + i];
+  ((char *)&il_last_kill[1])[19] = '\0';
+  IL_KILL_REC[0] = IL_KILL_REC[7] = 0;
+}
+
+// "echo:reboot after kill() from 0x…: <reason>" at boot and in M115, when this boot follows a kill
+void il_kill_report() {
+  if (!il_last_kill[0]) return;
+  SERIAL_ECHO_START(); SERIAL_ECHOPGM("reboot after kill() from 0x"); SERIAL_PRINT(il_last_kill[0], PrintBase::Hex);
+  const char * const why = (const char *)&il_last_kill[1];
+  if (why[0]) { SERIAL_ECHOPGM(": "); SERIAL_ECHO(why); }
+  SERIAL_EOL();
+}
+
 void kill(FSTR_P const lcd_error/*=nullptr*/, FSTR_P const lcd_component/*=nullptr*/, const bool steppers_off/*=false*/) {
   il_outputs_off(); // InstanceLabs: valve, pump and left outputs off before anything else
   // InstanceLabs: stop motion now. minkill() below spins ~0.6 s with interrupts on before cli(),
@@ -936,9 +967,12 @@ void kill(FSTR_P const lcd_error/*=nullptr*/, FSTR_P const lcd_component/*=nullp
   // "Error:Printer halted. kill() called!"
   SERIAL_ERROR_MSG(STR_ERR_KILLED);
 
-  // InstanceLabs (LB-128): name the caller for addr2line on the kept ELF (a tail call names the caller's caller)
-  SERIAL_ERROR_START(); SERIAL_ECHOPGM("kill() from 0x");
-  SERIAL_PRINT(uint32_t(__builtin_return_address(0)), PrintBase::Hex); SERIAL_EOL();
+  // InstanceLabs (LB-128): name the caller for addr2line on the kept ELF (a tail call names the caller's caller), keep
+  // it for the boot after the reboot, and get the lines out before minkill() stops interrupts
+  const uint32_t from = uint32_t(__builtin_return_address(0));
+  SERIAL_ERROR_START(); SERIAL_ECHOPGM("kill() from 0x"); SERIAL_PRINT(from, PrintBase::Hex); SERIAL_EOL();
+  il_kill_save(from, lcd_error);
+  SERIAL_FLUSHTX();
 
   #ifdef ACTION_ON_KILL
     hostui.kill();
@@ -1317,6 +1351,7 @@ void setup() {
   if (mcu & RST_BROWN_OUT) SERIAL_ECHOLNPGM(STR_BROWNOUT_RESET);
   if (mcu & RST_WATCHDOG)  SERIAL_ECHOLNPGM(STR_WATCHDOG_RESET);
   if (mcu & RST_SOFTWARE)  SERIAL_ECHOLNPGM(STR_SOFTWARE_RESET);
+  il_kill_load(); il_kill_report();  // InstanceLabs (LB-128): this boot follows a kill() and its reboot
 
   // Identify myself as Marlin x.x.x
   SERIAL_ECHOLNPGM("Marlin " SHORT_BUILD_VERSION);

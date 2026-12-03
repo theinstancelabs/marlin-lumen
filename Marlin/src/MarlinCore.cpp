@@ -975,7 +975,7 @@ void kill(FSTR_P const lcd_error/*=nullptr*/, FSTR_P const lcd_component/*=nullp
 
   // InstanceLabs (LB-128): name the caller for addr2line on the kept ELF (a tail call names the caller's caller), note
   // it for the boot after a RESET press, and get the lines out before minkill() stops interrupts
-  const uint32_t from = uint32_t(__builtin_return_address(0));
+  const uint32_t from = uint32_t(uintptr_t(__builtin_return_address(0)));
   SERIAL_ERROR_START(); SERIAL_ECHOPGM("kill() from 0x"); SERIAL_PRINT(from, PrintBase::Hex); SERIAL_EOL();
   il_reset_note(from, lcd_error ?: F("kill()"));
   SERIAL_FLUSHTX();

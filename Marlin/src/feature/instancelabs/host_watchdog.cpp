@@ -15,6 +15,7 @@
 #include "outputs_off.h"
 #include "homing_abort.h"
 
+#include "../../MarlinCore.h"     // il_reset_note()
 #include "../../gcode/gcode.h"
 #include "../../gcode/queue.h"
 #include "../../module/motion.h"
@@ -26,19 +27,35 @@ HostWatchdog host_watchdog;
 uint32_t HostWatchdog::timeout_ms; // = 0 (disarmed)
 uint32_t HostWatchdog::last_ms;
 bool HostWatchdog::tripped;
+bool HostWatchdog::restart_due;
 
 void HostWatchdog::set_timeout(const uint32_t ms) {
   last_ms = millis();
   timeout_ms = ms;
   if (ms) tripped = false;
+  restart_due = false;
 }
 
-void HostWatchdog::host_activity() { last_ms = millis(); }
+void HostWatchdog::host_activity() { last_ms = millis(); restart_due = false; }
 
 void HostWatchdog::idle() {
-  if (!timeout_ms) return;
-
   const uint32_t ms = millis();
+
+  // LB-128 (12-03 09:55: the board went deaf on USB while Marlin ran on and fed the watchdog): a trip that no host
+  // line answers within IL_HOST_WATCHDOG_RESTART_MS means the link is gone. Restart, so USB enumerates afresh and
+  // the host reconnects and homes. Every driver goes off with the reset, so Z is no longer held.
+  if (restart_due) {
+    if (uint32_t(ms - last_ms) >= IL_HOST_WATCHDOG_RESTART_MS) {
+      il_reset_note(0, F("host watchdog"));
+      SERIAL_ERROR_MSG("host watchdog: restarting");
+      SERIAL_FLUSHTX();
+      restart_due = false;  // once: HAL/LINUX's reboot() returns
+      hal.reboot();
+    }
+    return;
+  }
+
+  if (!timeout_ms) return;
 
   // A host waiting for "ok" is not silent: hold the timer while a command
   // runs or is waiting in the command queue.
@@ -73,6 +90,10 @@ void HostWatchdog::trip() {
   planner.synchronize();
   set_current_from_steppers_for_axis(ALL_AXES_ENUM);
   sync_plan_position();
+
+  // From here the restart above counts the host's silence (set last: synchronize() runs idle()).
+  last_ms = millis();
+  restart_due = true;
 }
 
 void HostWatchdog::report() {

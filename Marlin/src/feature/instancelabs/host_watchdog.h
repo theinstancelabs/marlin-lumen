@@ -20,6 +20,11 @@
  *    has gone.
  *  - One-shot: a trip disarms the watchdog and sets a "tripped" flag that
  *    M990 reports until the host arms it again.
+ *  - Restart (LB-128): after a trip, if no host line arrives within
+ *    IL_HOST_WATCHDOG_RESTART_MS, the board restarts (USB enumerates afresh,
+ *    every driver off, unhomed) and the next boot, and M115, report
+ *    "echo:reset after host watchdog". A host that goes quiet on purpose
+ *    disarms first (M990 S0).
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -39,6 +44,9 @@
 #ifndef IL_HOST_WATCHDOG_MIN_MS
   #define IL_HOST_WATCHDOG_MIN_MS   100UL       // Shorter values would trip between normal host lines
 #endif
+#ifndef IL_HOST_WATCHDOG_RESTART_MS
+  #define IL_HOST_WATCHDOG_RESTART_MS 10000UL   // Host silence after a trip before the board restarts (LB-128)
+#endif
 #ifndef IL_HOST_WATCHDOG_MAX_MS
   #define IL_HOST_WATCHDOG_MAX_MS   3600000UL   // 1 hour
 #endif
@@ -50,6 +58,7 @@ public:
   static uint32_t timeout_ms;   // 0 = disarmed
   static uint32_t last_ms;      // millis() of the last host activity
   static bool tripped;          // Set by a trip, cleared by arming
+  static bool restart_due;      // Set by a trip; any host line or M990 clears it, else the board restarts (LB-128)
 
   static bool armed() { return timeout_ms != 0; }
 

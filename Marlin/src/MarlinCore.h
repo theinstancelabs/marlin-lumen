@@ -40,7 +40,9 @@ inline void idle_no_sleep() { idle(true); }
 
 void kill(FSTR_P const lcd_error=nullptr, FSTR_P const lcd_component=nullptr, const bool steppers_off=false);
 void minkill(const bool steppers_off=false);
-void il_kill_report();  // InstanceLabs (LB-128): the kill() this boot follows, if any (M115)
+// InstanceLabs (LB-128): note why the board is about to stop (kept across a reset), and report it after the reset
+void il_reset_note(const uint32_t from, FSTR_P const why);
+void il_reset_report();
 
 // Global State of the firmware
 enum MarlinState : uint8_t {

@@ -23,6 +23,7 @@
 #include "../gcode.h"
 #include "../../inc/MarlinConfig.h"
 #include "../queue.h"           // for getting the command port
+#include "../../MarlinCore.h"   // InstanceLabs: il_reset_report()
 
 #if ENABLED(M115_GEOMETRY_REPORT)
   #include "../../module/motion.h"
@@ -223,9 +224,9 @@ void GcodeSuite::M115() {
     // InstanceLabs host-silence watchdog (M990)
     cap_line(F("HOST_WATCHDOG"), ENABLED(IL_HOST_WATCHDOG));
 
-    // InstanceLabs (LB-128): a kill() reboots the board after 10 s of uptime; the kill this boot follows, if any
-    cap_line(F("KILL_REBOOT"), true);
-    il_kill_report();
+    // InstanceLabs (LB-128): a host watchdog trip followed by more silence restarts the board; why this boot began
+    cap_line(F("HOST_WATCHDOG_REBOOT"), ENABLED(IL_HOST_WATCHDOG));
+    il_reset_report();
 
     // Machine Geometry
     #if ENABLED(M115_GEOMETRY_REPORT)

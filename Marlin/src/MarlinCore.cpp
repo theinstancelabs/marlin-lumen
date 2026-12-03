@@ -982,6 +982,10 @@ void minkill(const bool steppers_off/*=false*/) {
 
   #else
 
+    // InstanceLabs (LB-128, 12-03): a halt here waited for a person at RESET or the power switch. Now the board
+    // restarts itself: back on USB unhomed, outputs off, and the host reconnects and homes. A halt in the first 10 s
+    // after power-up stays a halt, so a fault at start-up can't restart the board in a loop.
+    if (millis() > 10000UL) hal.reboot();
     for (;;) hal.watchdog_refresh();  // Wait for RESET button or power-cycle
 
   #endif

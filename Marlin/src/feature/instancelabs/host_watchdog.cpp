@@ -28,6 +28,8 @@ uint32_t HostWatchdog::timeout_ms; // = 0 (disarmed)
 uint32_t HostWatchdog::last_ms;
 bool HostWatchdog::tripped;
 bool HostWatchdog::restart_due;
+float HostWatchdog::raise_z = NAN;
+bool HostWatchdog::tripping;
 
 void HostWatchdog::set_timeout(const uint32_t ms) {
   last_ms = millis();
@@ -39,6 +41,7 @@ void HostWatchdog::set_timeout(const uint32_t ms) {
 void HostWatchdog::host_activity() { last_ms = millis(); restart_due = false; }
 
 void HostWatchdog::idle() {
+  if (tripping) return;
   const uint32_t ms = millis();
 
   // LB-128 (12-03 09:55: the board went deaf on USB while Marlin ran on and fed the watchdog): a trip that no host
@@ -72,6 +75,7 @@ void HostWatchdog::trip() {
   // otherwise re-enter here.
   timeout_ms = 0;
   tripped = true;
+  tripping = true;
 
   // Same steps as quickstop_stepper() (M410), but the outputs go off right
   // after the planner is flushed: planner.synchronize() then waits about
@@ -85,9 +89,8 @@ void HostWatchdog::trip() {
 
   SERIAL_ERROR_MSG("host watchdog");
 
-  // The restart (idle() above) counts the host's silence from here. Set before synchronize(): its ~1 s wait reads
-  // host lines through idle(), and each of them must cancel the restart (review 2, LB-128).
-  last_ms = millis();
+  // Set before the waits below: they read host lines through idle(), and each of them must cancel the restart
+  // (host_activity(); review 2, LB-128).
   restart_due = true;
 
   // Rest of quickstop_stepper(): wait out the abort, then resync position.
@@ -95,13 +98,28 @@ void HostWatchdog::trip() {
   planner.synchronize();
   set_current_from_steppers_for_axis(ALL_AXES_ENUM);
   sync_plan_position();
+
+  // LB-128 (Process S124's terms): with a travel Z from M990 and Z homed and trusted, raise Z to it; the restart runs
+  // only if Z got there. Otherwise Z stays where it is, energised, as before.
+  bool raised = false;
+  if (restart_due && !isnan(raise_z) && axis_is_trusted(Z_AXIS)) {
+    do_blocking_move_to_z(raise_z, IL_HOST_WATCHDOG_RAISE_MMS);
+    set_current_from_steppers_for_axis(ALL_AXES_ENUM);   // where Z really is (a quick-stop may have cut the raise)
+    sync_plan_position();
+    raised = ABS(current_position.z - raise_z) < 0.05f;
+  }
+  restart_due = restart_due && raised;
+  last_ms = millis();                                     // the restart counts the host's silence from here
+  tripping = false;
 }
 
 void HostWatchdog::report() {
   SERIAL_ECHO_START();
   SERIAL_ECHOPGM("Host watchdog: ");
-  if (timeout_ms)
+  if (timeout_ms) {
     SERIAL_ECHOPGM("armed S", timeout_ms);
+    if (!isnan(raise_z)) SERIAL_ECHOPGM(" Z", NATIVE_TO_LOGICAL(raise_z, Z_AXIS));  // the raise and restart (LB-128)
+  }
   else
     SERIAL_ECHOPGM("off");
   if (tripped) SERIAL_ECHOPGM(" tripped");

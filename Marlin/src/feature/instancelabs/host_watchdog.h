@@ -20,10 +20,13 @@
  *    has gone.
  *  - One-shot: a trip disarms the watchdog and sets a "tripped" flag that
  *    M990 reports until the host arms it again.
- *  - Restart (LB-128): after a trip, if no host line arrives within
+ *  - Raise and restart (LB-128, Process S124's terms): armed with M990 Z<travel>,
+ *    a trip raises Z to <travel> (only if Z is homed and still trusted). Only
+ *    when Z got there, and no host line arrives within
  *    IL_HOST_WATCHDOG_RESTART_MS, the board restarts (USB enumerates afresh,
- *    every driver off, unhomed) and the next boot, and M115, report
- *    "echo:reset after host watchdog". A host that goes quiet on purpose
+ *    every driver off, unhomed); the next boot, and M115, report
+ *    "echo:reset after host watchdog". Without Z, or if the raise can't be
+ *    made, the trip holds Z as before. A host that goes quiet on purpose
  *    disarms first (M990 S0).
  *
  * This program is free software: you can redistribute it and/or modify
@@ -47,6 +50,9 @@
 #ifndef IL_HOST_WATCHDOG_RESTART_MS
   #define IL_HOST_WATCHDOG_RESTART_MS 10000UL   // Host silence after a trip before the board restarts (LB-128)
 #endif
+#ifndef IL_HOST_WATCHDOG_RAISE_MMS
+  #define IL_HOST_WATCHDOG_RAISE_MMS 5        // Z raise speed after a trip (the engine's own lift out of paste: 2-5)
+#endif
 #ifndef IL_HOST_WATCHDOG_MAX_MS
   #define IL_HOST_WATCHDOG_MAX_MS   3600000UL   // 1 hour
 #endif
@@ -59,6 +65,8 @@ public:
   static uint32_t last_ms;      // millis() of the last host activity
   static bool tripped;          // Set by a trip, cleared by arming
   static bool restart_due;      // Set by a trip; any host line or M990 clears it, else the board restarts (LB-128)
+  static float raise_z;         // M990 Z: native travel Z a trip raises to; NAN: no raise, so no restart (LB-128)
+  static bool tripping;         // trip() is running: idle() does nothing (its waits call idle())
 
   static bool armed() { return timeout_ms != 0; }
 

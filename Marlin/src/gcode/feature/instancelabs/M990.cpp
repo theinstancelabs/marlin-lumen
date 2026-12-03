@@ -13,6 +13,7 @@
 
 #include "../../gcode.h"
 #include "../../../feature/instancelabs/host_watchdog.h"
+#include "../../../module/motion.h"   // LOGICAL_TO_NATIVE (M990 Z)
 
 /**
  * M990: Host-silence watchdog
@@ -20,6 +21,9 @@
  *   M990          Report: "echo:Host watchdog: off|armed S<ms>[ tripped]"
  *   M990 S<ms>    Arm with a timeout of <ms> milliseconds (IL_HOST_WATCHDOG_MIN_MS..MAX_MS)
  *   M990 S0       Disarm
+ *   M990 S<ms> Z<travel>  Arm, and on a trip raise Z to <travel> (only when Z is homed); then, if no host
+ *                 line arrives within IL_HOST_WATCHDOG_RESTART_MS, restart the board (LB-128). Without Z, no
+ *                 raise and no restart.
  *
  * While armed, if no line arrives from the host for <ms> while Marlin is
  * idle: quick-stop, FAN3/FAN2/FAN1/FAN0 off, J (B) driver off,
@@ -33,6 +37,7 @@ void GcodeSuite::M990() {
       SERIAL_ERROR_MSG("M990 S must be 0 or ", IL_HOST_WATCHDOG_MIN_MS, "..", IL_HOST_WATCHDOG_MAX_MS);
       return;
     }
+    host_watchdog.raise_z = parser.seenval('Z') ? LOGICAL_TO_NATIVE(parser.value_linear_units(), Z_AXIS) : NAN;
     host_watchdog.set_timeout(ms);
   }
   host_watchdog.report();

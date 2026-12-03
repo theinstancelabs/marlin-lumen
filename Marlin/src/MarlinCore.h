@@ -42,6 +42,7 @@ void kill(FSTR_P const lcd_error=nullptr, FSTR_P const lcd_component=nullptr, co
 void minkill(const bool steppers_off=false);
 // InstanceLabs (LB-128): note why the board is about to stop (kept across a reset), and report it after the reset
 void il_reset_note(const uint32_t from, FSTR_P const why);
+void il_reset_load();    // setup(); HAL/LINUX's reboot() for the native tests
 void il_reset_report();
 
 // Global State of the firmware

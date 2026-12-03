@@ -48,8 +48,8 @@ void HostWatchdog::idle() {
     if (uint32_t(ms - last_ms) >= IL_HOST_WATCHDOG_RESTART_MS) {
       il_reset_note(0, F("host watchdog"));
       SERIAL_ERROR_MSG("host watchdog: restarting");
-      SERIAL_FLUSHTX();
       restart_due = false;  // once: HAL/LINUX's reboot() returns
+      for (uint8_t i = 0; i < 20; ++i) { hal.watchdog_refresh(); delay(5); }  // ~100 ms for USB CDC (as M997)
       hal.reboot();
     }
     return;
@@ -80,20 +80,21 @@ void HostWatchdog::trip() {
   il_outputs_off();                   // FAN3 valve, FAN2 pump, FAN1, FAN0
   il_note_quickstop();                // a G28 in progress ends cleanly (homing_abort.h)
   #if HAS_J_AXIS
-    stepper.disable_axis(J_AXIS);     // Auger (B). Z stays energised so the head does not drop.
+    stepper.disable_axis(J_AXIS);     // Auger (B). Z stays energised (until a restart 10 s on, see idle()).
   #endif
 
   SERIAL_ERROR_MSG("host watchdog");
+
+  // The restart (idle() above) counts the host's silence from here. Set before synchronize(): its ~1 s wait reads
+  // host lines through idle(), and each of them must cancel the restart (review 2, LB-128).
+  last_ms = millis();
+  restart_due = true;
 
   // Rest of quickstop_stepper(): wait out the abort, then resync position.
   // B may count a few steps sent to the now-disabled driver: re-zero B after a trip.
   planner.synchronize();
   set_current_from_steppers_for_axis(ALL_AXES_ENUM);
   sync_plan_position();
-
-  // From here the restart above counts the host's silence (set last: synchronize() runs idle()).
-  last_ms = millis();
-  restart_due = true;
 }
 
 void HostWatchdog::report() {

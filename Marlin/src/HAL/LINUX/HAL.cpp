@@ -56,6 +56,9 @@ uint16_t MarlinHAL::adc_value() {
   return data;    // return 10bit value as Marlin expects
 }
 
-void MarlinHAL::reboot() { /* Reset the application state and GPIO */ }
+// InstanceLabs (LB-128) test hook: the linux_native test build cannot reset, so a reboot() says so and loads the
+// reset note as the next setup() would (native_watchdog_test.py reads both)
+void il_reset_load();
+void MarlinHAL::reboot() { SERIAL_ECHOLNPGM("echo:native reboot"); il_reset_load(); }
 
 #endif // __PLAT_LINUX__

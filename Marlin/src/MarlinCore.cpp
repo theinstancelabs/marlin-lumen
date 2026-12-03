@@ -917,7 +917,7 @@ void idle(const bool no_stepper_sleep/*=false*/) {
 // after a halt; not a power cut) in 8 words of CCM RAM below the DFU flag (dfu_bootloader.cpp: nothing in this
 // link uses CCM, and the startup code neither copies nor clears it): magic, caller (0: none), 20 bytes of the
 // reason, ~magic. setup() moves it into il_last_reset and wipes it, so it describes one boot only.
-#ifdef ARDUINO_ARCH_STM32
+#ifdef STM32F407xx  // CCM RAM at 0x10000000 (REV5); F1 and F401/F411 have none
   #define IL_RESET_REC ((volatile uint32_t *)0x1000FFD8UL)
 #else
   static volatile uint32_t il_reset_rec[8];  // other HALs (the linux_native test build): nothing survives a reset
@@ -935,7 +935,7 @@ void il_reset_note(const uint32_t from, FSTR_P const why) {
   IL_RESET_REC[7] = ~IL_RESET_MAGIC;
 }
 
-static void il_reset_load() {
+void il_reset_load() {
   il_last_reset_valid = IL_RESET_REC[0] == IL_RESET_MAGIC && IL_RESET_REC[7] == ~IL_RESET_MAGIC;
   if (il_last_reset_valid) for (uint8_t i = 0; i < 6; ++i) il_last_reset[i] = IL_RESET_REC[1 + i];
   ((char *)&il_last_reset[1])[19] = '\0';

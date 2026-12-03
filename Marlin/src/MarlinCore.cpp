@@ -950,6 +950,32 @@ void il_reset_report() {
   SERIAL_EOL();
 }
 
+// InstanceLabs (LB-128, tasks/controller-freeze.md): brown-out reset at level 3 (2.70 V). A 3.3 V dip then resets the
+// MCU cleanly (named at the next boot) instead of leaving it running wrong. It lives in the option bytes: written once,
+// BOR bits only (HAL), and only when they differ.
+bool il_bor_level3() {
+  #ifdef STM32F407xx
+    FLASH_OBProgramInitTypeDef ob = {};
+    HAL_FLASHEx_OBGetConfig(&ob);
+    return ob.BORLevel == OB_BOR_LEVEL3;
+  #else
+    return false;
+  #endif
+}
+
+static void il_bor_on() {
+  #ifdef STM32F407xx
+    if (il_bor_level3()) return;
+    FLASH_OBProgramInitTypeDef ob = {};
+    ob.OptionType = OPTIONBYTE_BOR;
+    ob.BORLevel = OB_BOR_LEVEL3;
+    HAL_FLASH_OB_Unlock();
+    const bool ok = HAL_FLASHEx_OBProgram(&ob) == HAL_OK && HAL_FLASH_OB_Launch() == HAL_OK;
+    HAL_FLASH_OB_Lock();
+    SERIAL_ECHO_MSG("brown-out reset level 3: ", ok && il_bor_level3() ? "set now" : "NOT SET");
+  #endif
+}
+
 void kill(FSTR_P const lcd_error/*=nullptr*/, FSTR_P const lcd_component/*=nullptr*/, const bool steppers_off/*=false*/) {
   il_outputs_off(); // InstanceLabs: valve, pump and left outputs off before anything else
   // InstanceLabs: stop motion now. minkill() below spins ~0.6 s with interrupts on before cli(),
@@ -1354,6 +1380,7 @@ void setup() {
   if (mcu & RST_WATCHDOG)  SERIAL_ECHOLNPGM(STR_WATCHDOG_RESET);
   if (mcu & RST_SOFTWARE)  SERIAL_ECHOLNPGM(STR_SOFTWARE_RESET);
   il_reset_load(); il_reset_report();  // InstanceLabs (LB-128): why the last stop happened, if it was noted
+  il_bor_on();                          // InstanceLabs (LB-128): brown-out reset level 3, once per board
 
   // Identify myself as Marlin x.x.x
   SERIAL_ECHOLNPGM("Marlin " SHORT_BUILD_VERSION);

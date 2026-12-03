@@ -227,6 +227,7 @@ void GcodeSuite::M115() {
     // InstanceLabs (LB-128): a host watchdog trip followed by more silence restarts the board; why this boot began
     cap_line(F("HOST_WATCHDOG_REBOOT"), ENABLED(IL_HOST_WATCHDOG));
     il_reset_report();
+    cap_line(F("BOR_LEVEL3"), il_bor_level3());  // InstanceLabs (LB-128): brown-out reset at 2.70 V
 
     // Machine Geometry
     #if ENABLED(M115_GEOMETRY_REPORT)

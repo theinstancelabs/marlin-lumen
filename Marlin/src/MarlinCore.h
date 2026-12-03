@@ -44,6 +44,7 @@ void minkill(const bool steppers_off=false);
 void il_reset_note(const uint32_t from, FSTR_P const why);
 void il_reset_load();    // setup(); HAL/LINUX's reboot() for the native tests
 void il_reset_report();
+bool il_bor_level3();   // InstanceLabs (LB-128): the option bytes hold brown-out reset level 3 (M115)
 
 // Global State of the firmware
 enum MarlinState : uint8_t {

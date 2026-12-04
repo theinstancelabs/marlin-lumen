@@ -853,9 +853,10 @@
 
 #if HAS_DUAL_Y_STEPPERS
   #define INVERT_Y2_VS_Y_DIR        // Y2 direction signal is the opposite of Y
-  //#define Y_DUAL_ENDSTOPS           // Y2 has its own endstop
+  #define Y_DUAL_ENDSTOPS           // InstanceLabs (LB-132, tasks/gantry-rack.md): Y and Y2 lock apart at a home, so
+                                    // M666 Y<mm> + G28 Y moves one Y motor alone by <mm> to square the gantry (then M666 Y0)
   #if ENABLED(Y_DUAL_ENDSTOPS)
-    #define Y2_USE_ENDSTOP    _YMAX_  // Y2 endstop board plug. Don't forget to enable USE_*_PLUG.
+    #define Y2_USE_ENDSTOP    _YSTOP_ // InstanceLabs: Y2 shares the one Y switch (none on the right end); was _YMAX_
     #define Y2_ENDSTOP_ADJUSTMENT  0  // Y2 offset relative to Y endstop
   #endif
 #endif

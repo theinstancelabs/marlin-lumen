@@ -2231,6 +2231,7 @@ void prepare_line_to_destination() {
             do_homing_move(axis, pos_dir ? -adj : adj);
             stepper.set_y_lock(false);
             stepper.set_y2_lock(false);
+            endstops.y2_endstop_adj = 0;  // InstanceLabs (LB-132): one-shot, so a left-over trim is never applied twice
           }
         }
       #endif

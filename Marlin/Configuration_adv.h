@@ -858,6 +858,8 @@
   #if ENABLED(Y_DUAL_ENDSTOPS)
     #define Y2_USE_ENDSTOP    _YSTOP_ // InstanceLabs: Y2 shares the one Y switch (none on the right end); was _YMAX_
     #define Y2_ENDSTOP_ADJUSTMENT  0  // Y2 offset relative to Y endstop
+    #define Y2_MIN_ENDSTOP_HIT_STATE Y_MIN_ENDSTOP_HIT_STATE  // InstanceLabs: the shared switch's own polarity (review 12-03: no
+                                    // _YSTOP_ case in Conditionals_post.h, so it fell to HIGH and Y/Y2 read opposite)
   #endif
 #endif
 

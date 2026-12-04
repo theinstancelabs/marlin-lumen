@@ -88,7 +88,8 @@
       if (parser.seenval('X')) endstops.x2_endstop_adj = parser.value_linear_units();
     #endif
     #if ENABLED(Y_DUAL_ENDSTOPS)
-      if (parser.seenval('Y')) endstops.y2_endstop_adj = parser.value_linear_units();
+      // InstanceLabs (LB-132): a trim moves one Y motor alone with no endstop: at most 5 mm (the largest rack seen, 4.9 mm)
+      if (parser.seenval('Y')) endstops.y2_endstop_adj = constrain(parser.value_linear_units(), -5.0f, 5.0f);
     #endif
     #if ENABLED(Z_MULTI_ENDSTOPS)
       if (parser.seenval('Z')) {

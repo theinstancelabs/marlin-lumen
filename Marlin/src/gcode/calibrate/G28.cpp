@@ -638,6 +638,7 @@ void GcodeSuite::G28() {
   if (il_homing_aborted) {
     il_homing_aborted = false;
     set_all_unhomed();
+    TERN_(Y_DUAL_ENDSTOPS, endstops.y2_endstop_adj = 0);  // InstanceLabs (LB-132): a stopped home drops a pending trim
     SERIAL_ECHO_MSG("G28 aborted by quick-stop: axes not homed");
   }
 

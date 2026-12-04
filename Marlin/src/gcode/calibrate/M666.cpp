@@ -89,7 +89,10 @@
     #endif
     #if ENABLED(Y_DUAL_ENDSTOPS)
       // InstanceLabs (LB-132): a trim moves one Y motor alone with no endstop: at most 5 mm (the largest rack seen, 4.9 mm)
-      if (parser.seenval('Y')) endstops.y2_endstop_adj = constrain(parser.value_linear_units(), -5.0f, 5.0f);
+      if (parser.seenval('Y')) {
+        endstops.y2_endstop_adj = constrain(parser.value_linear_units(), -5.0f, 5.0f);
+        SERIAL_ECHO_MSG("M666 Y", endstops.y2_endstop_adj, " (one-shot, applied by the next Y home)");  // a clamp shows
+      }
     #endif
     #if ENABLED(Z_MULTI_ENDSTOPS)
       if (parser.seenval('Z')) {
